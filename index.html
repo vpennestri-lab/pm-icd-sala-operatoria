@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PM e ICD in Sala Operatoria</title>
+<style>
+:root{
+  --bg:#f6f5f1;
+  --panel:#ffffff;
+  --ink:#1c2321;
+  --ink-soft:#4d5652;
+  --line:#dedad0;
+  --pm:#1d5a7a;        /* pacemaker - blu */
+  --pm-bg:#e5eff5;
+  --icd:#a5322c;       /* ICD / urgenza - rosso mattone */
+  --icd-bg:#f7e7e5;
+  --emi:#4a4e8f;       /* EMI - indaco */
+  --emi-bg:#ecebf6;
+  --warn:#8a5a12;
+  --warn-bg:#f8eedc;
+  --ok:#2f6d3b;
+  --ok-bg:#e7f0e6;
+  --radius:10px;
+  --serif: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "SF Mono", "Menlo", "Consolas", monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.5;padding-bottom:60px;}
+a{color:var(--pm);}
+header.top{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50;}
+.top-inner{max-width:980px;margin:0 auto;padding:18px 20px 0 20px;}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.02em;color:var(--ink-soft);margin:0 0 4px 0;}
+h1.title{font-family:var(--serif);font-weight:600;font-size:clamp(22px,4.5vw,30px);margin:0 0 4px 0;letter-spacing:-0.01em;}
+p.subtitle{margin:0 0 14px 0;color:var(--ink-soft);font-size:14.5px;max-width:680px;}
+nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;}
+nav.tabs::-webkit-scrollbar{display:none;}
+nav.tabs button{flex:0 0 auto;background:none;border:none;border-bottom:3px solid transparent;padding:10px 14px 12px 14px;font-family:var(--sans);font-size:14px;font-weight:600;color:var(--ink-soft);cursor:pointer;white-space:nowrap;}
+nav.tabs button.active{color:var(--ink);border-bottom-color:var(--ink);}
+nav.tabs button:hover{color:var(--ink);}
+main{max-width:980px;margin:0 auto;padding:24px 20px 0 20px;}
+section.view{display:none;}
+section.view.active{display:block;}
+.section-head{margin-bottom:18px;}
+.section-head h2{font-family:var(--serif);font-size:22px;font-weight:600;margin:0 0 6px 0;}
+.section-head p{margin:0;color:var(--ink-soft);font-size:14.5px;max-width:700px;}
+h3.sub{font-family:var(--serif);font-size:18px;font-weight:600;margin:26px 0 10px 0;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px;}
+.card h4{font-family:var(--serif);font-size:16px;margin:0 0 6px 0;}
+.card ul,.card ol{margin:6px 0 0 0;padding-left:20px;}
+.card li{margin:4px 0;font-size:14.5px;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;}
+@media (max-width:720px){.grid3{grid-template-columns:1fr;}}
+@media (max-width:560px){.grid2{grid-template-columns:1fr;}}
+.note{font-size:13.5px;color:var(--ink-soft);margin-top:8px;line-height:1.55;}
+.note strong{color:var(--ink);}
+.src{font-family:var(--mono);font-size:11px;color:var(--ink-soft);}
+.pill{display:inline-block;font-size:11px;font-family:var(--mono);padding:2px 8px;border-radius:20px;background:var(--pm-bg);color:var(--pm);margin-right:6px;margin-bottom:4px;}
+.pill.icd{background:var(--icd-bg);color:var(--icd);}
+.pill.emi{background:var(--emi-bg);color:var(--emi);}
+.pill.ok{background:var(--ok-bg);color:var(--ok);}
+.pill.warn{background:var(--warn-bg);color:var(--warn);}
+.tbl-wrap{overflow-x:auto;margin-bottom:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:13.5px;}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;}
+th{background:var(--bg);font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-soft);font-weight:600;}
+tr:last-child td{border-bottom:none;}
+td.hi{font-weight:600;white-space:nowrap;}
+.callout{border-radius:var(--radius);padding:14px 16px;margin-bottom:16px;font-size:14px;line-height:1.55;}
+.callout.urgent{background:var(--icd-bg);border:1px solid #e2b6b2;}
+.callout.urgent .lbl{color:var(--icd);}
+.callout.info{background:var(--emi-bg);border:1px solid #c9c9e6;}
+.callout.info .lbl{color:var(--emi);}
+.callout.ok{background:var(--ok-bg);border:1px solid #bcd8bb;}
+.callout.ok .lbl{color:var(--ok);}
+.callout.warn{background:var(--warn-bg);border:1px solid #e6cc9e;}
+.callout.warn .lbl{color:var(--warn);}
+.callout .lbl{display:block;font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;font-weight:700;}
+.callout ul{margin:6px 0 0 0;padding-left:20px;}
+.callout li{margin:3px 0;}
+/* tool */
+.tool{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:20px;}
+.tool h3{font-family:var(--serif);font-size:17px;margin:0 0 12px 0;}
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:12px;font-family:var(--mono);color:var(--ink-soft);margin-bottom:5px;text-transform:uppercase;letter-spacing:.03em;}
+select,input[type=text],textarea{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:14.5px;color:var(--ink);font-family:var(--sans);}
+select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%234d5652' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px;}
+.btn{display:inline-flex;align-items:center;gap:6px;background:var(--pm);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;font-family:var(--sans);cursor:pointer;}
+.btn.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line);}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.plan-block{border:1px solid var(--line);border-left:4px solid var(--pm);border-radius:var(--radius);padding:12px 16px;margin-bottom:12px;background:var(--panel);}
+.plan-block.icd{border-left-color:var(--icd);}
+.plan-block.emi{border-left-color:var(--emi);}
+.plan-block.ok{border-left-color:var(--ok);}
+.plan-block.warn{border-left-color:var(--warn);}
+.plan-block h4{margin:0 0 6px 0;font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);}
+.plan-block ul{margin:0;padding-left:20px;}
+.plan-block li{margin:4px 0;font-size:14.5px;}
+.risk{display:inline-block;font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;margin:0 6px 6px 0;}
+.risk.hi{background:var(--icd-bg);color:var(--icd);}
+.risk.mid{background:var(--warn-bg);color:var(--warn);}
+.risk.lo{background:var(--ok-bg);color:var(--ok);}
+/* checklist */
+.chk{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px;}
+.chk:last-child{border-bottom:none;}
+.chk input{margin-top:4px;width:18px;height:18px;flex:0 0 auto;accent-color:var(--pm);}
+.chk .d{font-size:12.5px;color:var(--ink-soft);display:block;}
+.progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0 12px 0;}
+.progress div{height:100%;background:var(--ok);width:0;transition:width .2s;}
+/* accordion */
+.acc{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--icd);border-radius:var(--radius);margin-bottom:10px;overflow:hidden;}
+.acc.pm{border-left-color:var(--pm);}
+.acc.emi{border-left-color:var(--emi);}
+.acc summary{cursor:pointer;padding:13px 16px;font-family:var(--serif);font-weight:600;font-size:16px;list-style:none;display:flex;justify-content:space-between;gap:10px;}
+.acc summary::-webkit-details-marker{display:none;}
+.acc summary::after{content:"\25B8";color:var(--ink-soft);font-size:13px;transition:transform .15s;}
+.acc[open] summary::after{transform:rotate(90deg);}
+.acc .body{padding:0 16px 14px 16px;border-top:1px solid var(--line);}
+.acc .body ol,.acc .body ul{margin:10px 0 0 0;padding-left:20px;}
+.acc .body li{margin:5px 0;font-size:14.5px;}
+.hidden{display:none !important;}
+.print-only{display:none;}
+footer{max-width:980px;margin:36px auto 0 auto;padding:18px 20px 0 20px;border-top:1px solid var(--line);color:var(--ink-soft);font-size:12.5px;}
+@media print{
+  header.top,nav.tabs,.no-print,footer{display:none !important;}
+  body{background:#fff;padding:0;}
+  main{padding:0;max-width:none;}
+  section.view{display:none !important;}
+  section.view.printing{display:block !important;}
+  .print-only{display:block;}
+  .plan-block,.card,.callout{break-inside:avoid;}
+  .tbl-wrap{overflow:visible;border:none;}
+  table{min-width:0;}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <p class="eyebrow">Riferimento clinico &mdash; Anestesia &amp; Terapia Intensiva</p>
+    <h1 class="title">PM e ICD in Sala Operatoria</h1>
+    <p class="subtitle">Gestione perioperatoria, e soprattutto intraoperatoria, del paziente portatore di pacemaker, defibrillatore o CRT: valutazione, piano per il singolo caso, magnete, elettrobisturi e condotta in caso di eventi.</p>
+    <nav class="tabs" id="tabs">
+      <button data-view="home" class="active">Panoramica</button>
+      <button data-view="plan">Piano per il paziente</button>
+      <button data-view="preop">Valutazione pre-op</button>
+      <button data-view="intra">In sala</button>
+      <button data-view="events">Eventi intraop</button>
+      <button data-view="magnet">Magnete</button>
+      <button data-view="emi">EMI e procedure</button>
+      <button data-view="postop">Post-op</button>
+      <button data-view="refs">Fonti</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ PANORAMICA ============ -->
+<section class="view active" id="view-home">
+  <div class="section-head">
+    <h2>Come usare questa app</h2>
+    <p>Basata sul documento di sintesi di R. Calvanese (<em>Facciamo il punto sul paziente con device PM/ICD da sottoporre a chirurgia</em>) e integrata con le indicazioni più recenti: ASA Practice Advisory 2020, consensus HRS/ASA 2011, consensus EHRA 2022, linee guida della British Heart Rhythm Society 2022 (e protocolli NHS che le applicano), consensus Heart Rhythm New Zealand 2024, aggiornamento APSF 2024.</p>
+  </div>
+
+  <div class="callout ok">
+    <span class="lbl">Percorso rapido</span>
+    <ul>
+      <li><strong>Piano per il paziente</strong>: inserisci tipo di device, dipendenza dal pacing, sede dell'elettrobisturi e contesto. Ottieni un piano pre-, intra- e post-operatorio stampabile.</li>
+      <li><strong>Valutazione pre-op</strong>: checklist delle informazioni da raccogliere e da chiedere al cardiologo.</li>
+      <li><strong>Eventi intraop</strong>: cosa fare subito in caso di bradicardia/asistolia, shock inappropriato, TV/FV, tachicardia da pacing.</li>
+      <li><strong>Magnete</strong>: risposta attesa per produttore, per PM, ICD, S-ICD e leadless.</li>
+    </ul>
+  </div>
+
+  <h3 class="sub">I principi da ricordare</h3>
+  <div class="grid2">
+    <div class="card"><h4>1. Il problema principale è l'oversensing</h4><p class="note" style="margin:0">Il PM scambia le EMI per attività cardiaca e <strong>inibisce la stimolazione</strong> (asistolia nel PM-dipendente). L'ICD le scambia per FV e può erogare <strong>ATP o shock inappropriati</strong>. Danni permanenti al device o all'interfaccia catetere-miocardio sono rari.</p></div>
+    <div class="card"><h4>2. Conta dove passa la corrente</h4><p class="note" style="margin:0">Il rischio è alto se il circuito elettrobisturi&ndash;placca di ritorno attraversa generatore o cateteri, o se si opera entro <strong>15 cm</strong> dal device. Monopolare <strong>sotto l'ombelico</strong> (o sotto la cresta iliaca) con placca sulla coscia: rischio basso.</p></div>
+    <div class="card"><h4>3. Il magnete non fa la stessa cosa su PM e ICD</h4><p class="note" style="margin:0">Su un <strong>PM</strong> induce stimolazione asincrona (AOO/VOO/DOO). Su un <strong>ICD</strong> sospende solo le terapie antitachicardiche e <strong>non</strong> rende asincrono il pacing: l'ICD in un paziente PM-dipendente va riprogrammato.</p></div>
+    <div class="card"><h4>4. Il monitoraggio deve vedere il polso</h4><p class="note" style="margin:0">Durante l'elettrobisturi l'ECG è spesso illeggibile: serve <strong>pletismografia o curva arteriosa</strong>. Defibrillatore esterno con pacing transcutaneo e magnete sempre in sala.</p></div>
+    <div class="card"><h4>5. Applicazioni brevi</h4><p class="note" style="margin:0">Raffiche di elettrobisturi <strong>&lt;5 secondi</strong> con pause, alla minima energia efficace, preferendo la modalità taglio: riducono molto inibizione e false detezioni. Bipolare o bisturi a ultrasuoni quando possibile.</p></div>
+    <div class="card"><h4>6. Chi spegne, riaccende</h4><p class="note" style="margin:0">Un ICD con terapie disattivate da programmatore lascia il paziente senza protezione: monitoraggio continuo e piastre applicate fino alla <strong>riattivazione</strong>, da verificare prima di lasciare l'area monitorata.</p></div>
+  </div>
+
+  <div class="callout warn">
+    <span class="lbl">Avvertenza</span>
+    Strumento di supporto alla decisione: non sostituisce la valutazione del cardiologo/elettrofisiologo, il report dell'ultimo controllo del device né i protocolli locali. La risposta al magnete dipende da produttore, modello, stato della batteria e programmazione: va sempre verificata.
+  </div>
+</section>
+
+<!-- ============ PIANO ============ -->
+<section class="view" id="view-plan">
+  <div class="section-head no-print">
+    <h2>Piano per il paziente</h2>
+    <p>Compila i campi: il piano si aggiorna in tempo reale. Se un dato non è noto, scegli "non noto": l'app adotta l'ipotesi più prudente (ICD presente e paziente PM-dipendente).</p>
+  </div>
+
+  <div class="tool no-print">
+    <h3>Dati del caso</h3>
+    <div class="grid2">
+      <div class="field"><label for="p-dev">Tipo di device</label>
+        <select id="p-dev">
+          <option value="pm">Pacemaker (mono/bicamerale)</option>
+          <option value="crtp">CRT-P (pacemaker biventricolare)</option>
+          <option value="icd">ICD transvenoso</option>
+          <option value="crtd">CRT-D (defibrillatore biventricolare)</option>
+          <option value="sicd">S-ICD (defibrillatore sottocutaneo)</option>
+          <option value="micra">PM leadless Medtronic Micra</option>
+          <option value="aveir">PM leadless Abbott AVEIR</option>
+          <option value="ilr">Loop recorder impiantabile (ILR)</option>
+          <option value="unk">Non noto / non identificato</option>
+        </select></div>
+      <div class="field"><label for="p-mfr">Produttore</label>
+        <select id="p-mfr">
+          <option value="unk">Non noto</option>
+          <option value="medtronic">Medtronic</option>
+          <option value="abbott">Abbott (St. Jude)</option>
+          <option value="boston">Boston Scientific</option>
+          <option value="biotronik">Biotronik</option>
+          <option value="microport">MicroPort (Sorin / LivaNova)</option>
+        </select></div>
+      <div class="field"><label for="p-dep">Dipendenza dal pacing</label>
+        <select id="p-dep">
+          <option value="unk">Non nota</option>
+          <option value="yes">Sì, PM-dipendente</option>
+          <option value="no">No, ritmo proprio valido</option>
+        </select></div>
+      <div class="field"><label for="p-emi">Elettrochirurgia e sede</label>
+        <select id="p-emi">
+          <option value="above">Monopolare sopra l'ombelico (torace, addome superiore, capo, collo, arti superiori)</option>
+          <option value="near">Monopolare entro 15 cm dal generatore o sui cateteri</option>
+          <option value="below">Monopolare sotto l'ombelico, placca su coscia/gluteo</option>
+          <option value="bipolar">Solo bipolare o bisturi a ultrasuoni</option>
+          <option value="none">Nessuna fonte di EMI</option>
+        </select></div>
+      <div class="field"><label for="p-acc">Magnete applicabile e sorvegliabile durante l'intervento?</label>
+        <select id="p-acc">
+          <option value="yes">Sì (generatore accessibile)</option>
+          <option value="no">No (prono, chirurgia spalla/torace omolaterale, campo sterile sul device)</option>
+        </select></div>
+      <div class="field"><label for="p-ctx">Contesto</label>
+        <select id="p-ctx">
+          <option value="el">Elezione: cardiologo/tecnico disponibile</option>
+          <option value="em">Urgenza: nessuno può interrogare o riprogrammare in tempo</option>
+        </select></div>
+      <div class="field"><label for="p-rr">Rate response (R) attivo</label>
+        <select id="p-rr">
+          <option value="unk">Non noto</option>
+          <option value="mv">Sì, sensore ventilazione-minuto (impedenza)</option>
+          <option value="act">Sì, sensore di attività/accelerometro</option>
+          <option value="no">No</option>
+        </select></div>
+      <div class="field"><label for="p-dur">Durata prevista dell'elettrobisturi</label>
+        <select id="p-dur">
+          <option value="short">Brevi applicazioni intermittenti</option>
+          <option value="long">Applicazioni prolungate o frequenti</option>
+        </select></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="p-print" type="button">Stampa / salva PDF del piano</button>
+      <button class="btn ghost" id="p-reset" type="button">Azzera</button>
+    </div>
+  </div>
+
+  <div class="print-only">
+    <h2 style="font-family:var(--serif);margin:0 0 4px 0;">Piano perioperatorio &mdash; paziente portatore di device</h2>
+    <p class="note" style="margin:0 0 12px 0;">Paziente: ______________________ &nbsp; Data: ____________ &nbsp; Anestesista: ______________________</p>
+    <div id="plan-inputs" class="card" style="font-size:13px;"></div>
+  </div>
+  <div id="plan-summary"></div>
+  <div id="plan-out"></div>
+  <p class="note">Il piano deriva dalle indicazioni riportate nelle sezioni dell'app e dalle fonti indicate. Va confermato con il report dell'ultimo controllo del device e, quando possibile, con il cardiologo.</p>
+</section>
+
+<!-- ============ PRE-OP ============ -->
+<section class="view" id="view-preop">
+  <div class="section-head">
+    <h2>Valutazione pre-operatoria</h2>
+    <p>Elementi essenziali da raccogliere (Tabella 5 del documento di sintesi; ASA 2020). La checklist si può spuntare e stampare.</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card"><h4>Ultimo controllo del device</h4>
+      <ul>
+        <li><strong>PM</strong>: controllo entro <strong>12 mesi</strong>.</li>
+        <li><strong>ICD, CRT-D, CRT-P</strong>: controllo entro <strong>6 mesi</strong> (anche da remoto).</li>
+        <li>Se fuori dai tempi: richiedere un nuovo controllo prima della chirurgia elettiva.</li>
+      </ul>
+      <p class="src">Documento di sintesi (HRS/ASA 2011); Heart Rhythm NZ 2024</p></div>
+    <div class="card"><h4>Identificare il device</h4>
+      <ul>
+        <li>Tesserino del paziente, lettera di dimissione, centro che segue i controlli.</li>
+        <li>Esame obiettivo: cicatrice e generatore palpabile (l'ICD è più grande e spesso del PM).</li>
+        <li>RX torace: l'elettrocatetere da ICD ha un tratto <strong>radiopaco (coil)</strong> in ventricolo destro, a volte un secondo coil alla giunzione atrio destro&ndash;vena cava superiore.</li>
+      </ul>
+      <p class="src">Documento di sintesi; ASA 2020</p></div>
+  </div>
+
+  <div class="card">
+    <h4>Il paziente è PM-dipendente?</h4>
+    <ul>
+      <li>Indicatori (ASA 2020): bradicardia con sincope che ha portato all'impianto, ablazione del nodo AV, nessuna attività ventricolare spontanea al controllo con pacing temporaneamente in modalità non-tracking alla frequenza minima (es. VVI 30).</li>
+      <li>In pratica: dipendente se, sospendendo la stimolazione, compare un ritmo assente, inadeguato o sintomatico (comunemente &lt;40/min).</li>
+      <li>Spike visibili all'ECG non bastano a dimostrare la dipendenza; d'altra parte un ritmo interamente spontaneo può nascondere fasi di dipendenza. In urgenza: <strong>se ci sono spike davanti a P o QRS, presumere la dipendenza</strong>.</li>
+      <li>Con stimolazione bipolare gli spike possono essere quasi invisibili; la stimolazione ventricolare dall'apice appare come un blocco di branca sinistro.</li>
+      <li>Un paziente non dipendente può diventarlo in sala: sedazione, stimolazione vagale, oppioidi potenti, alcuni anestetici.</li>
+    </ul>
+    <p class="src">ASA 2020; documento di sintesi; NHS Tayside 2023; Heart Rhythm NZ 2024</p>
+  </div>
+
+  <div class="tool">
+    <h3>Checklist pre-operatoria</h3>
+    <div class="progress"><div id="chk-bar"></div></div>
+    <div id="chk-list"></div>
+    <div class="btn-row no-print">
+      <button class="btn" type="button" id="chk-print">Stampa checklist</button>
+      <button class="btn ghost" type="button" id="chk-reset">Azzera</button>
+    </div>
+  </div>
+
+  <h3 class="sub">Informazioni da fornire al cardiologo con la richiesta di consulenza</h3>
+  <div class="card">
+    <ul>
+      <li>Tipo di intervento e sede anatomica.</li>
+      <li>Posizione del paziente durante la procedura (accessibilità del generatore per il magnete).</li>
+      <li>Uso di bisturi monopolare e sede di applicazione; altre possibili fonti di EMI.</li>
+      <li>Eventuale necessità prevista di cardioversione o defibrillazione.</li>
+      <li>Chirurgia cardiotoracica o della parete toracica, interventi vicino al device che potrebbero danneggiare i cateteri, posizionamento di CVC.</li>
+      <li>Decorso previsto: radioterapia o chemioterapia successive (se la batteria è vicina al termine, valutare la sostituzione prima).</li>
+    </ul>
+    <p class="src">Documento di sintesi, Tabella 4 (HRS/ASA 2011)</p>
+  </div>
+</section>
+
+<!-- ============ IN SALA ============ -->
+<section class="view" id="view-intra">
+  <div class="section-head">
+    <h2>In sala operatoria</h2>
+    <p>Allestimento, monitoraggio e condotta durante l'intervento.</p>
+  </div>
+
+  <div class="card">
+    <h4>Prima dell'induzione</h4>
+    <ul>
+      <li><strong>Defibrillatore esterno con pacing transcutaneo</strong> in sala per tutti i portatori di device con possibili EMI.</li>
+      <li><strong>Magnete</strong> immediatamente disponibile anche se il device è stato riprogrammato (consigliati almeno 1, meglio 2).</li>
+      <li><strong>Piastre adesive</strong> prima dell'inizio se ICD disattivato, paziente PM-dipendente con EMI rilevanti, o se la sede dell'intervento renderebbe difficile applicarle dopo. Configurazione <strong>antero-posteriore</strong>, piastra anteriore il più lontano possibile dal generatore (Heart Rhythm NZ: almeno 15 cm). Se il posteriore è nel campo: antero-laterale.</li>
+      <li>Disattivare le terapie dell'ICD <strong>solo</strong> con il paziente già monitorato (ECG + SpO&#8322;) e piastre applicate.</li>
+      <li>Se si è scelto il magnete: <strong>verificarne la risposta</strong> prima di iniziare (frequenza magnetica sul PM; tono o beep sull'ICD, dove previsto).</li>
+    </ul>
+    <p class="src">Documento di sintesi, Tabella 6; ASA 2020; Heart Rhythm NZ 2024; EHRA 2022</p>
+  </div>
+
+  <div class="card">
+    <h4>Monitoraggio</h4>
+    <ul>
+      <li>ECG continuo con <strong>modalità pacing</strong> attiva (riconoscimento degli spike).</li>
+      <li><strong>Pletismografia o curva arteriosa</strong> continua: durante l'elettrobisturi l'ECG può essere illeggibile e l'inibizione del pacing invisibile. Nel PM-dipendente con EMI rilevanti valutare linea arteriosa.</li>
+      <li>Nei pazienti con ICD disattivato: monitoraggio continuo fino alla riattivazione.</li>
+    </ul>
+    <p class="src">ASA 2020; documento di sintesi, Tabella 6</p>
+  </div>
+
+  <div class="card">
+    <h4>Elettrobisturi</h4>
+    <ul>
+      <li>Preferire <strong>bipolare</strong> o <strong>bisturi a ultrasuoni</strong>.</li>
+      <li>Se monopolare: raffiche <strong>&lt;5 s</strong> con pause di alcuni secondi, minima energia efficace, modalità <strong>taglio</strong> piuttosto che coagulazione o blend. Non passare l'elettrodo attivo sopra il generatore.</li>
+      <li>Placca di ritorno: il circuito non deve attraversare generatore e cateteri. Vedi le posizioni consigliate nella sezione <em>EMI e procedure</em>.</li>
+      <li>Mai monopolare vicino al generatore (torace superiore, spalla o collo omolaterali) se evitabile.</li>
+      <li>Evitare piastre di ritorno capacitive a materassino nei PM-dipendenti (distribuiscono la corrente sul tronco); evitare teli magnetici sul torace.</li>
+      <li>Se compaiono inibizione o interventi dell'ICD: <strong>fermare l'elettrobisturi</strong>, avvisare il chirurgo, limitare le applicazioni, considerare il magnete.</li>
+    </ul>
+    <p class="src">ASA 2020; Heart Rhythm NZ 2024; NHS Tayside 2023; documento di sintesi</p>
+  </div>
+
+  <div class="card">
+    <h4>Altri aspetti anestesiologici</h4>
+    <ul>
+      <li><strong>Rate response</strong>: i sensori di ventilazione-minuto (impedenza) possono indurre tachicardia da pacing con la ventilazione meccanica, la manuale, il monitoraggio o l'elettrobisturi; quelli ad accelerometro reagiscono a movimenti e preparazione cutanea. Disattivarli se l'intervento lo richiede.</li>
+      <li><strong>Succinilcolina</strong>: le fascicolazioni possono essere sentite come miopotenziali e inibire il pacing.</li>
+      <li>Con <strong>pacing asincrono a frequenza fissa</strong> il cuore non può aumentare la frequenza in caso di ipovolemia: attenzione alla volemia; se serve, chiedere una frequenza asincrona più alta.</li>
+      <li>La <strong>soglia di cattura</strong> può aumentare con iperkaliemia, acidosi, ischemia miocardica, ipossia e alcuni antiaritmici: perdita di cattura = spike senza complesso.</li>
+      <li><strong>CVC dall'alto</strong>: non spingere la guida in atrio/ventricolo destro; il contatto con gli elettrodi può causare false detezioni (ICD attivo) o dislocare cateteri impiantati da meno di 3 mesi.</li>
+      <li>Nei PM-dipendenti, alcuni centri preferiscono un magnete applicato solo durante l'elettrobisturi: in un paziente con ritmo proprio valido il pacing asincrono continuo può competere con il ritmo spontaneo (potenzialmente pro-aritmico).</li>
+    </ul>
+    <p class="src">Documento di sintesi; NHS Tayside 2023; Heart Rhythm NZ 2024; ASA 2020</p>
+  </div>
+</section>
+
+<!-- ============ EVENTI ============ -->
+<section class="view" id="view-events">
+  <div class="section-head">
+    <h2>Eventi intraoperatori</h2>
+    <p>Condotta immediata. Prima azione sempre: <strong>fermare la fonte di EMI</strong> e controllare il polso (pletismografia/curva arteriosa), non solo l'ECG.</p>
+  </div>
+
+  <details class="acc" open><summary>Bradicardia o asistolia durante l'elettrobisturi</summary><div class="body">
+    <ol>
+      <li>Far sospendere subito l'elettrobisturi: se è inibizione da oversensing, il pacing riprende alla sospensione.</li>
+      <li><strong>PM</strong>: applicare il magnete sul generatore &rarr; stimolazione asincrona (verificare la frequenza magnetica). Con Biotronik in modalità "auto" l'asincrono dura solo 10 battiti; Micra non risponde.</li>
+      <li><strong>ICD</strong>: il magnete <strong>non</strong> rende asincrono il pacing. Ridurre l'elettrobisturi a raffiche &lt;5 s; se l'inibizione persiste e c'è compromissione emodinamica: pacing transcutaneo, farmaci (atropina, adrenalina/isoprenalina secondo il contesto), riprogrammazione urgente.</li>
+      <li>Se non c'è risposta: pacing transcutaneo con le piastre; RCP se assenza di polso.</li>
+      <li>Escludere <strong>perdita di cattura</strong> (spike senza QRS): iperkaliemia, acidosi, ischemia, dislocazione del catetere &rarr; correggere la causa, aumentare l'uscita con il programmatore, pacing transcutaneo.</li>
+    </ol>
+    <p class="src">Documento di sintesi; HRS/ASA 2011; Heart Rhythm NZ 2024</p>
+  </div></details>
+
+  <details class="acc"><summary>Shock o ATP inappropriati da ICD</summary><div class="body">
+    <ol>
+      <li>Far sospendere l'elettrobisturi.</li>
+      <li>Verificare il ritmo reale (polso, curva arteriosa, ECG a elettrobisturi fermo).</li>
+      <li>Se ritmo non defibrillabile: applicare il <strong>magnete</strong> per sospendere le terapie (controllare tono o beep, dove previsti) e proseguire con raffiche brevi.</li>
+      <li>Dopo uno shock: controllo del device prima di lasciare l'area monitorata.</li>
+    </ol>
+    <p class="src">Documento di sintesi; ASA 2020</p>
+  </div></details>
+
+  <details class="acc"><summary>TV/FV con terapie dell'ICD sospese</summary><div class="body">
+    <ol>
+      <li>Fermare tutte le fonti di EMI.</li>
+      <li>Se sospese con <strong>magnete</strong>: <strong>rimuoverlo</strong> &rarr; l'ICD riconosce l'aritmia e la tratta, senza compromettere la sterilità. Con Abbott le terapie riprendono al termine del tono; con MicroPort l'inibizione può durare fino a 2,5 minuti se c'era stata una carica.</li>
+      <li>Se sospese con <strong>programmatore</strong> o se la terapia non riprende subito: <strong>defibrillazione/cardioversione esterna secondo ACLS</strong>, senza attendere.</li>
+      <li>Piastre il più lontano possibile dal generatore, preferibilmente antero-posteriori; <strong>energia standard</strong> (non va ridotta per la presenza del device).</li>
+      <li>Riattivare le terapie se erano state disattivate da programmatore; interrogare il device subito dopo.</li>
+    </ol>
+    <p class="src">ASA 2020; documento di sintesi; NHS Tayside 2023</p>
+  </div></details>
+
+  <details class="acc pm"><summary>Tachicardia stimolata o competizione con il ritmo proprio</summary><div class="body">
+    <ol>
+      <li><strong>Tachicardia da sensore</strong> (ventilazione-minuto, accelerometro) o da trascinamento di rumore sul canale atriale: con PM, applicare il magnete (stimolazione asincrona alla frequenza magnetica); chiedere la disattivazione del rate response.</li>
+      <li><strong>Competizione</strong> tra pacing asincrono e ritmo spontaneo (tachicardia sinusale, aritmia sopraventricolare): <strong>rimuovere il magnete</strong>; se l'asincrono è stato programmato, serve il programmatore.</li>
+      <li>Tachicardia sopraventricolare condotta in un ICD attivo può essere scambiata per TV: trattarla e considerare il magnete.</li>
+    </ol>
+    <p class="src">Documento di sintesi; Heart Rhythm NZ 2024</p>
+  </div></details>
+
+  <details class="acc pm"><summary>Il magnete non dà la risposta attesa</summary><div class="body">
+    <ol>
+      <li>Riposizionare: centrato sul generatore (Abbott: sulla curva della "ciambella"; Biotronik ICD: anello sul bordo della cassa; S-ICD: decentrato sopra il connettore o il bordo inferiore; AVEIR: sopra l'apice cardiaco).</li>
+      <li>Nei pazienti obesi o con generatore profondo: sovrapporre un secondo magnete o provarne un altro.</li>
+      <li>La risposta al magnete può essere stata <strong>disattivata</strong> in programmazione (Abbott, Boston Scientific, Biotronik) o non esistere (Micra).</li>
+      <li>Frequenza magnetica più bassa del previsto = batteria in fase di sostituzione (ERI/RRT) o reset elettrico: device più vulnerabile, controllo dopo l'intervento.</li>
+      <li>Se non c'è risposta: riprogrammazione, pacing transcutaneo pronto, raffiche brevi.</li>
+    </ol>
+    <p class="src">Heart Rhythm NZ 2024; Özkartal et al. 2022; APSF 2024</p>
+  </div></details>
+
+  <details class="acc"><summary>Arresto cardiaco</summary><div class="body">
+    <ol>
+      <li>ACLS standard. Se l'ICD sta erogando uno shock (contrazione muscolare), attendere la fine della terapia prima dello shock esterno.</li>
+      <li>Rimuovere il magnete dall'ICD se presente; defibrillare esternamente con piastre lontane dal generatore, energia standard.</li>
+      <li>Asistolia/bradicardia: pacing transcutaneo.</li>
+      <li>Dopo l'evento: interrogare il device prima della dimissione o del trasferimento in area non monitorata.</li>
+    </ol>
+    <p class="src">ASA 2020; documento di sintesi, Tabella 7</p>
+  </div></details>
+</section>
+
+<!-- ============ MAGNETE ============ -->
+<section class="view" id="view-magnet">
+  <div class="section-head">
+    <h2>Il magnete</h2>
+    <p>Magnete standard a ciambella (circa 90 gauss). L'effetto cessa alla rimozione, ma dipende da produttore, modello, stato della batteria e programmazione.</p>
+  </div>
+
+  <div class="grid2">
+    <div class="callout ok"><span class="lbl">Vantaggi</span>Si rimuove in un istante: se compare TV/FV l'ICD torna a trattarla senza defibrillazione esterna e senza rompere la sterilità; se c'è competizione con il ritmo proprio, il PM torna alla sua modalità.</div>
+    <div class="callout warn"><span class="lbl">Limiti</span>Su un ICD <strong>non</strong> dà pacing asincrono. Va sorvegliato (si sposta) e richiede che il generatore sia accessibile. La risposta può essere disattivata o assente. Uso indiscriminato sconsigliato (ASA 2020).</div>
+  </div>
+
+  <h3 class="sub">Quando il magnete e quando la riprogrammazione</h3>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Situazione</th><th>Scelta</th></tr></thead>
+    <tbody>
+      <tr><td class="hi">PM, paziente non dipendente</td><td>Nessuna modifica; magnete solo se compare bradicardia da inibizione</td></tr>
+      <tr><td class="hi">PM-dipendente, EMI sopra l'ombelico, generatore accessibile</td><td>Magnete (preferibile secondo il documento di sintesi) oppure riprogrammazione VOO/DOO</td></tr>
+      <tr><td class="hi">ICD, EMI sopra l'ombelico, paziente non dipendente</td><td>Magnete (preferibile) oppure disattivazione delle terapie con programmatore</td></tr>
+      <tr><td class="hi">ICD in paziente PM-dipendente (es. CRT-D dopo ablazione del nodo AV)</td><td><strong>Riprogrammare</strong> il pacing in asincrono; terapie disattivate con programmatore o con magnete</td></tr>
+      <tr><td class="hi">Generatore non accessibile (prono, chirurgia spalla/torace omolaterale)</td><td>Riprogrammazione</td></tr>
+      <tr><td class="hi">Monopolare entro 15 cm dal generatore in PM-dipendente o in qualsiasi ICD</td><td>Riprogrammazione</td></tr>
+      <tr><td class="hi">Biotronik PM che deve stare in asincrono</td><td>Riprogrammare (o impostare la risposta al magnete da "auto" ad "async")</td></tr>
+      <tr><td class="hi">PM leadless Micra, PM-dipendente con EMI rilevanti</td><td>Riprogrammazione in VOO (nessuna risposta al magnete)</td></tr>
+      <tr><td class="hi">Elettrocateteri o sensing unipolare</td><td>Riprogrammazione</td></tr>
+      <tr><td class="hi">Serve una frequenza di base diversa per l'emodinamica</td><td>Riprogrammazione</td></tr>
+    </tbody>
+  </table></div>
+  <p class="src">Documento di sintesi; ASA 2020; Heart Rhythm NZ 2024; APSF 2024</p>
+
+  <h3 class="sub">Risposta al magnete per produttore</h3>
+  <div class="field no-print" style="max-width:360px;"><label for="mag-filter">Mostra</label>
+    <select id="mag-filter"><option value="all">Tutti i produttori</option><option value="medtronic">Medtronic</option><option value="abbott">Abbott (St. Jude)</option><option value="boston">Boston Scientific</option><option value="biotronik">Biotronik</option><option value="microport">MicroPort (Sorin / LivaNova)</option></select></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Produttore</th><th>Pacemaker / CRT-P</th><th>ICD / CRT-D</th></tr></thead>
+    <tbody id="mag-body"></tbody>
+  </table></div>
+
+  <h3 class="sub">Device particolari</h3>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Device</th><th>Risposta al magnete e note</th></tr></thead>
+    <tbody>
+      <tr><td class="hi">Micra VR / VR2 / AV / AV2 (Medtronic)</td><td><strong>Nessuna risposta al magnete.</strong> Se serve l'asincrono (VOO) bisogna riprogrammare. Micra AV2 può stimolare in VDD.</td></tr>
+      <tr><td class="hi">AVEIR VR / DR (Abbott)</td><td>Magnete sopra l'apice cardiaco: VOO a 100/min (frequenza più bassa con batteria ridotta). Verificare la risposta. Se un magnete non basta, sovrapporne un secondo.</td></tr>
+      <tr><td class="hi">S-ICD (Boston Scientific)</td><td>Magnete <strong>decentrato</strong>, sopra il connettore o il bordo inferiore (varia con la generazione). Beep sincrono con l'onda R per 60 s conferma la modalità magnete; terapie sospese finché il magnete è in sede. Nessuna stimolazione antibradicardica (solo pacing post-shock per 30 s): se coesiste un PM, gestirlo a parte.</td></tr>
+      <tr><td class="hi">Loop recorder (ILR)</td><td>Nessuna azione. Può registrare le EMI come aritmie (artefatti al controllo successivo).</td></tr>
+      <tr><td class="hi">Pacing del sistema di conduzione (His, branca sinistra)</td><td>Gestione come un PM bicamerale tradizionale.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="src">APSF 2024; Heart Rhythm NZ 2024; Özkartal et al. J Clin Med 2022; NHS Tayside 2023</p>
+
+  <div class="callout info"><span class="lbl">Frequenza magnetica e batteria</span>Nei PM la frequenza magnetica indica lo stato della batteria: valori più bassi del normale per quel produttore segnalano batteria in fase di sostituzione (ERI/RRT/EOL) o reset elettrico. In questi casi il device è più vulnerabile alle EMI ed è indicato un controllo dopo l'intervento.</div>
+</section>
+
+<!-- ============ EMI ============ -->
+<section class="view" id="view-emi">
+  <div class="section-head">
+    <h2>EMI e procedure</h2>
+    <p>Stima del rischio, posizione della placca di ritorno e indicazioni per procedure diverse dalla chirurgia con elettrobisturi.</p>
+  </div>
+
+  <h3 class="sub" style="margin-top:0">Rischio da elettrochirurgia</h3>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Situazione</th><th>Rischio di oversensing</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td class="hi">Bipolare, bisturi a ultrasuoni</td><td><span class="risk lo">Minimo</span></td><td>Non usano placca di ritorno; rischio solo se applicati direttamente sul device</td></tr>
+      <tr><td class="hi">Monopolare sotto l'ombelico / cresta iliaca, placca su coscia o gluteo</td><td><span class="risk lo">Basso</span></td><td>Nessuna modifica preventiva; magnete o programmatore disponibili. Più alto con PM addominali o placca a materassino</td></tr>
+      <tr><td class="hi">Monopolare sopra l'ombelico</td><td><span class="risk hi">Alto</span></td><td>Asincrono nel PM-dipendente; sospensione delle terapie dell'ICD</td></tr>
+      <tr><td class="hi">Monopolare entro 15 cm dal generatore o lungo i cateteri</td><td><span class="risk hi">Molto alto</span></td><td>Anche rischio, raro, di danno al device o all'interfaccia catetere-tessuto. Riprogrammazione preferibile</td></tr>
+    </tbody>
+  </table></div>
+  <p class="src">Documento di sintesi; HRS/ASA 2011; ASA 2020; Heart Rhythm NZ 2024 (usa la cresta iliaca al posto dell'ombelico)</p>
+
+  <h3 class="sub">Placca di ritorno</h3>
+  <div class="card">
+    <ul>
+      <li>Regola: il cuore e il device non devono stare tra la sede operatoria e la placca. Placca ad almeno 15 cm dal generatore.</li>
+      <li>Chirurgia di un arto: placca sull'<strong>arto omolaterale</strong>, vicino al campo (il controlaterale farebbe passare la corrente attraverso il torace).</li>
+      <li>Chirurgia sotto l'ombelico: coscia o gluteo.</li>
+      <li>Capo e collo: spalla <strong>controlaterale</strong> al device.</li>
+      <li>Mammella o ascella: braccio omolaterale al campo.</li>
+      <li>Nei PM-dipendenti preferire la placca adesiva a quella capacitiva a materassino.</li>
+    </ul>
+    <p class="src">Documento di sintesi; Heart Rhythm NZ 2024</p>
+  </div>
+
+  <h3 class="sub">Altre procedure e fonti di EMI</h3>
+  <input type="text" class="no-print" id="proc-q" placeholder="Cerca procedura (es. endoscopia, litotrissia, TURP)..." style="margin-bottom:12px;">
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Procedura</th><th>Precauzioni</th><th>Controllo del device</th></tr></thead>
+    <tbody id="proc-body"></tbody>
+  </table></div>
+  <p class="src">Documento di sintesi, Tabelle 1 e 7 (HRS/ASA 2011); ASA 2020; NHS Tayside 2023</p>
+</section>
+
+<!-- ============ POST-OP ============ -->
+<section class="view" id="view-postop">
+  <div class="section-head">
+    <h2>Post-operatorio</h2>
+    <p>Obiettivi del controllo: escludere che il device sia entrato in modalità di sicurezza (reset), verificarne la funzione, ripristinare la programmazione pre-operatoria.</p>
+  </div>
+
+  <div class="callout urgent"><span class="lbl">Controllo prima della dimissione o del trasferimento in area non monitorata</span>
+    <ul>
+      <li>ICD con terapie disattivate prima dell'intervento (con programmatore) o PM riprogrammato: ripristinare la programmazione; monitoraggio e piastre fino ad allora.</li>
+      <li>Chirurgia emodinamicamente impegnativa: cardiochirurgia, chirurgia vascolare maggiore (es. aneurisma dell'aorta addominale).</li>
+      <li>Eventi intraoperatori: arresto cardiaco, pacing temporaneo, RCP, cardioversione/defibrillazione esterna, terapie erogate dall'ICD.</li>
+      <li>Procedure con EMI ad alto rischio di alterare il device; sospetto malfunzionamento.</li>
+      <li>Chirurgia d'urgenza senza valutazione pre-operatoria adeguata (ASA 2020).</li>
+      <li>Magnete usato su un device vicino alla sostituzione della batteria.</li>
+      <li>Limitazioni logistiche che impediscono il controllo entro un mese.</li>
+    </ul>
+  </div>
+  <div class="callout ok"><span class="lbl">Tutti gli altri casi</span>Rischio di reset o di alterazioni molto basso: controllo entro <strong>un mese</strong> (anche da remoto) dopo uso di monopolare; nessun controllo aggiuntivo dopo procedure a basso rischio. Nei casi a basso rischio il controllo post-operatorio può non essere necessario (ASA 2020).</div>
+
+  <div class="card">
+    <h4>Da ricordare</h4>
+    <ul>
+      <li>Togliere il magnete a fine intervento (idealmente in recovery) e verificare il ritorno alla funzione normale.</li>
+      <li>Biotronik ICD con magnete per oltre 8 ore: le terapie si riattivano da sole.</li>
+      <li>La mancata riattivazione delle terapie dell'ICD è stata storicamente una causa di morte: annotarla in cartella e nella consegna.</li>
+      <li>Alcuni protocolli consigliano di mantenere il monitoraggio ECG in area ad alta intensità finché il device non è stato controllato, perché non sempre la funzione normale riprende dopo la rimozione del magnete.</li>
+    </ul>
+    <p class="src">Documento di sintesi; ASA 2020; NHS GGC 2022; Heart Rhythm NZ 2024</p>
+  </div>
+</section>
+
+<!-- ============ FONTI ============ -->
+<section class="view" id="view-refs">
+  <div class="section-head">
+    <h2>Fonti</h2>
+    <p>Documenti usati per i contenuti dell'app.</p>
+  </div>
+  <div class="tbl-wrap"><table><tbody>
+    <tr><td>Calvanese R. <strong>Facciamo il punto sul paziente con device (PM/ICD) da sottoporre a chirurgia.</strong> Documento di sintesi (fornito dall'autore dell'app), basato sul consensus HRS/ASA 2011.</td></tr>
+    <tr><td>American Society of Anesthesiologists. <strong>Practice Advisory for the Perioperative Management of Patients with Cardiac Implantable Electronic Devices: Pacemakers and Implantable Cardioverter&ndash;Defibrillators 2020.</strong> Anesthesiology 2020;132:225&ndash;252. doi:10.1097/ALN.0000000000002821. <a href="https://guidelinecentral.com/guideline/9064" target="_blank" rel="noopener">Sintesi delle raccomandazioni</a></td></tr>
+    <tr><td>Crossley GH et al. <strong>The Heart Rhythm Society (HRS)/American Society of Anesthesiologists (ASA) Expert Consensus Statement on the Perioperative Management of Patients with Implantable Defibrillators, Pacemakers and Arrhythmia Monitors.</strong> Heart Rhythm 2011;8:1114&ndash;1154. <a href="https://www.hrsonline.org/wp-content/uploads/2025/02/2011-HRS_ASA-Perioperative-Management_FullText.pdf" target="_blank" rel="noopener">Testo completo</a></td></tr>
+    <tr><td>Stühlinger M et al. <strong>EHRA consensus on prevention and management of interference due to medical procedures in patients with cardiac implantable electronic devices.</strong> Europace 2022;24:1512&ndash;1537. doi:10.1093/europace/euac040</td></tr>
+    <tr><td>Foley P, Turley AJ et al. <strong>Guidelines for the peri-operative management of people with cardiac implantable electronic devices: Guidelines from the British Heart Rhythm Society.</strong> Anaesthesia 2022;77:808&ndash;817. doi:10.1111/anae.15728</td></tr>
+    <tr><td>Heart Rhythm New Zealand. <strong>Consensus statement on the practical management of cardiac implanted electronic devices in the peri-operative setting.</strong> N Z Med J 2024;137(1590). <a href="https://www.nzmj.org.nz/media/pages/journal/vol-137-no-1590/heart-rhythm-new-zealand-consensus-statement-on-the-practical-management-of-cardiac-implanted-electronic-devices-in-the-peri-ope/b087c9cbec-1708562312/6363.pdf" target="_blank" rel="noopener">PDF</a></td></tr>
+    <tr><td>Disque D, Oliver AP, Neelankavil JP. <strong>Keeping pace: 2023 update on the perioperative management of cardiovascular implantable electronic devices (CIEDs).</strong> APSF Newsletter 2024;39:25&ndash;27. <a href="https://www.apsf.org/article/keeping-pace-2023-update-on-the-perioperative-management-of-cardiovascular-implantable-electronic-devices-cieds/" target="_blank" rel="noopener">Articolo</a></td></tr>
+    <tr><td>Özkartal T et al. <strong>Perioperative Management of Patients with Cardiac Implantable Electronic Devices and Utility of Magnet Application.</strong> J Clin Med 2022;11:691. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8836758/" target="_blank" rel="noopener">PMC8836758</a></td></tr>
+    <tr><td>NHS Tayside. <strong>Pacemakers and cardiac implantable electronic devices &mdash; perioperative management guidelines</strong>, dicembre 2023. <a href="https://rightdecisions.scot.nhs.uk/media/2xqlbdu2/pacemakers-and-cardiac-implantable-electronic-devices-perioperative-management-guidelines-dec-2023.pdf" target="_blank" rel="noopener">PDF</a></td></tr>
+    <tr><td>NHS Greater Glasgow and Clyde. <strong>Perioperative Management of Cardiac Implantable Electronic Devices</strong>, 2022 (basato su BHRS). <a href="https://rightdecisions.scot.nhs.uk/media/2629/556-perioperative-cied.pdf" target="_blank" rel="noopener">PDF</a></td></tr>
+    <tr><td>Medtronic. <strong>Magnet application on Medtronic pacemakers and ICDs</strong> (lettera tecnica). <a href="https://wwwp.medtronic.com/crs-upload/letters/102/102_D00874408--rev_B_Magnet-ICD.pdf" target="_blank" rel="noopener">PDF</a></td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="lbl">Limiti</span>Le linee guida usano soglie diverse (ombelico per HRS/ASA e ASA, cresta iliaca per Heart Rhythm NZ e BHRS) e differiscono sull'uso preventivo del magnete negli ICD: l'app lo segnala dove rilevante. La risposta al magnete riportata è quella di default dei modelli attuali: modelli più vecchi o programmazioni diverse possono comportarsi diversamente. Il testo integrale del consensus EHRA 2022 non è stato consultato direttamente: i contenuti attribuiti derivano da sintesi pubblicate.</div>
+</section>
+
+</main>
+
+<footer>
+  <div>App di riferimento clinico &mdash; uso professionale. Verificare sempre il report del device e i protocolli locali.</div>
+  <div style="margin-top:4px;">Versione del 08/12/2026 &mdash; vpennestri-lab</div>
+</footer>
+<script>
+/* ================= DATI ================= */
+const MAGNET = {
+  medtronic:{name:"Medtronic",
+    pm:"Asincrono (DOO/VOO/AOO): 100/min per 5 battiti, poi <strong>85/min</strong>; <strong>65/min</strong> con batteria in sostituzione (RRT/ERI) o dopo reset. Risposta non programmabile. Funzione normale circa 2 s dopo la rimozione. Modelli vecchi: frequenze diverse.",
+    icd:"Detezione e terapie sospese finché il magnete è in sede. Tono continuo per circa 30 s se il device è normale (toni intermittenti = allarme). Non programmabile per ignorare il magnete. Pacing invariato. Il tono si esaurisce: un magnete spostato può passare inosservato."},
+  abbott:{name:"Abbott (St. Jude)",
+    pm:"Asincrono (DOO/VOO/AOO) a <strong>100/min</strong>, che scende fino a <strong>85/min</strong> in ERI. La risposta è <strong>programmabile</strong> (può essere OFF): verificare. L'asincrono può iniziare dopo la memorizzazione di un EGM (fino a 5 s). Magnete sulla curva della &ldquo;ciambella&rdquo;.",
+    icd:"Terapie sospese; può essere programmato per ignorare il magnete. Tono durante l'applicazione; detezione e terapie riprendono al termine del tono finale. Vibrazione del device = indicazione a interrogarlo. Pacing invariato."},
+  boston:{name:"Boston Scientific",
+    pm:"Asincrono (DOO/VOO/AOO) a <strong>100/min</strong>; 90/min con batteria &le;1 anno; 85/min al punto di sostituzione (RRT). Risposta programmabile (raramente OFF).",
+    icd:"Terapie inibite (la detezione resta attiva). Beep sincroni con l'onda R o uno al secondo confermano il corretto posizionamento: <strong>assenza di beep = magnete non efficace</strong> o risposta disattivata. Pacing invariato."},
+  biotronik:{name:"Biotronik",
+    pm:"Risposta programmabile: <strong>AUTO</strong> (default) = asincrono a 90/min per <strong>soli 10 battiti</strong>, poi torna alla modalità programmata; <strong>ASYNC</strong> = asincrono a 90/min finché il magnete è in sede (80/min in ERI); SYNC = nessun asincrono. Se serve l'asincrono: riprogrammare.",
+    icd:"Detezione e terapie sospese per un massimo di <strong>8 ore</strong>, poi si riattivano automaticamente: negli interventi lunghi rimuovere e riapplicare il magnete prima delle 8 ore. Magnete ad anello sul bordo della cassa. Pacing invariato."},
+  microport:{name:"MicroPort (Sorin / LivaNova)",
+    pm:"Asincrono (DOO/VOO/AOO) a <strong>96/min</strong>, che scende fino a <strong>80/min</strong> in ERI; l'uscita di stimolazione sale a 5 V / 0,5 ms.",
+    icd:"Detezione e terapie sospese. Se c'era una carica in corso al momento dell'applicazione, l'inibizione può durare fino a 2,5 minuti dopo la rimozione. Frequenza di pacing 96&ndash;85/min secondo la batteria, senza asincrono. Ampiezza di stimolazione aumentata."}
+};
+
+const PROCS = [
+  ["Cardioversione o defibrillazione esterna","Piastre lontane dal generatore, preferibilmente antero-posteriori; energia standard. Nel PM-dipendente il cardiologo può impostare uscite fisse con margine di sicurezza.","Prima della dimissione o dell'uscita dall'area monitorata"],
+  ["Ablazione con radiofrequenza","Se sopra l'ombelico: come per il monopolare (asincrono nel PM-dipendente, terapie dell'ICD sospese). Evitare il contatto del catetere con generatore e cateteri; percorso della corrente lontano dal device.","Prima della dimissione"],
+  ["Litotrissia extracorporea","Non focalizzare il fascio vicino al generatore. ICD: disattivare o magnete durante il trattamento. Se il trigger è sull'onda R, valutare la disattivazione del pacing atriale.","Entro un mese"],
+  ["Terapia elettroconvulsivante (TEC)","Asincrono nel PM-dipendente, terapie dell'ICD sospese. Pronti a trattare la tachicardia e le aritmie ventricolari post-crisi.","Entro un mese (NHS Tayside)"],
+  ["Endoscopia digestiva","Senza diatermia: nessuna azione. Con diatermia o argon plasma prolungati: asincrono nel PM-dipendente, ICD disattivato o magnete.","Nessun controllo oltre ai routinari"],
+  ["TURP / TUNA","Monopolare sotto l'ombelico: rischio basso; placca su coscia; magnete disponibile.","Nessun controllo oltre ai routinari"],
+  ["Ablazione endometriale isteroscopica","Come TURP.","Nessun controllo oltre ai routinari"],
+  ["Chirurgia oculare","Con monopolare: gestire come sopra l'ombelico. Con bipolare: rischio minimo.","Nessun controllo oltre ai routinari"],
+  ["Dermatologia","Se la sede è entro 5 cm da un PM e si prevede diatermia significativa: asincrono. ICD secondo la regola dell'ombelico.","Secondo l'esposizione"],
+  ["Odontoiatria","Nessuna azione, salvo uso di diatermia.","Nessun controllo oltre ai routinari"],
+  ["Elettromiografia / studi di conduzione nervosa","PM: considerare l'asincrono. ICD: disattivare (valutare anche l'asincrono) o magnete.","Nessun controllo oltre ai routinari"],
+  ["TENS, elettrostimolazione muscolare","Fonte di EMI: descritti oversensing e shock inappropriati. Evitare in prossimità del torace; valutare con il cardiologo.","Secondo il cardiologo"],
+  ["Iontoforesi, terapia fotodinamica","Nessuna precauzione specifica.","Nessun controllo oltre ai routinari"],
+  ["Radioterapia","Rischio di danno alla circuiteria o di reset (radiazioni ionizzanti). Piano con cardiologo e radioterapista; evitare il fascio sul generatore.","A fine trattamento e dopo 1 e 6 mesi"],
+  ["RX, TC, mammografia","Nessuna precauzione specifica.","Nessun controllo oltre ai routinari"],
+  ["Risonanza magnetica","Solo con protocollo dedicato e sistema RM-condizionale (generatore e cateteri). Interrogare prima, modalità RM, asincrono nel PM-dipendente, terapie dell'ICD sospese, operatore ACLS presente; reinterrogare e ripristinare dopo. In caso di dubbio considerare il device non compatibile.","Subito dopo l'esame"],
+  ["Catetere venoso centrale (giugulare/succlavia)","Non avanzare la guida in atrio/ventricolo destro: può causare false detezioni con ICD attivo o dislocare cateteri impiantati da meno di 3 mesi.","&mdash;"],
+  ["Elettrobisturi monopolare (chirurgia)","Vedi le sezioni In sala e Piano per il paziente.","Entro un mese (prima della dimissione se ad alto rischio)"]
+];
+
+const CHECKS = [
+  ["Presenza del device confermata e tipo identificato","PM, CRT-P, ICD, CRT-D, S-ICD, leadless, ILR"],
+  ["Produttore e modello","Tesserino, lettera di dimissione, centro dei controlli"],
+  ["Data dell'ultimo controllo","PM entro 12 mesi; ICD/CRT entro 6 mesi"],
+  ["Indicazione all'impianto","PM: malattia del nodo del seno, BAV, sincope. ICD: prevenzione primaria o secondaria. CRT"],
+  ["Dipendenza dal pacing e ritmo sottostante","Frequenza del ritmo spontaneo se rilevabile"],
+  ["Modalità e frequenza di stimolazione programmate","VVI, DDD, AAI&gt;DDD (es. MVP), frequenza minima"],
+  ["Rate response attivo e tipo di sensore","Ventilazione-minuto (impedenza) o attività"],
+  ["Frequenza minima di intervento dell'ICD (ATP/shock)",""],
+  ["Risposta al magnete documentata","Frequenza magnetica del PM; l'ICD riprende la detezione alla rimozione?"],
+  ["Longevità della batteria superiore a 3 mesi","Considerare la sostituzione se seguiranno radio- o chemioterapia"],
+  ["Elettrocateteri impiantati da meno di 3 mesi","Rischio di dislocazione (CVC, cateteri intracardiaci)"],
+  ["Allerta o richiamo (recall) su device o cateteri",""],
+  ["Ultima soglia di stimolazione con margine di sicurezza adeguato","Uscita 2&ndash;3 volte la soglia"],
+  ["Sede dell'intervento, posizione del paziente e uso di monopolare comunicati al cardiologo",""],
+  ["Piano condiviso: magnete o riprogrammazione, chi riattiva e quando",""]
+];
+
+/* ================= NAV ================= */
+const tabs=[...document.querySelectorAll("#tabs button")];
+function showView(v){
+  tabs.forEach(b=>b.classList.toggle("active",b.dataset.view===v));
+  document.querySelectorAll("section.view").forEach(s=>s.classList.toggle("active",s.id==="view-"+v));
+  window.scrollTo(0,0);
+}
+tabs.forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
+function printView(id){
+  const s=document.getElementById(id);
+  s.classList.add("printing");
+  window.print();
+  setTimeout(()=>s.classList.remove("printing"),500);
+}
+
+/* ================= MAGNETE ================= */
+function renderMagnet(){
+  const f=document.getElementById("mag-filter").value;
+  document.getElementById("mag-body").innerHTML=Object.keys(MAGNET).filter(k=>f==="all"||f===k).map(k=>{
+    const m=MAGNET[k];
+    return `<tr><td class="hi">${m.name}</td><td>${m.pm}</td><td>${m.icd}</td></tr>`;
+  }).join("");
+}
+document.getElementById("mag-filter").addEventListener("change",renderMagnet);
+
+/* ================= PROCEDURE ================= */
+function renderProcs(){
+  const q=document.getElementById("proc-q").value.trim().toLowerCase();
+  const rows=PROCS.filter(p=>!q||(p[0]+" "+p[1]).toLowerCase().includes(q));
+  document.getElementById("proc-body").innerHTML=rows.length?rows.map(p=>`<tr><td class="hi" style="white-space:normal">${p[0]}</td><td>${p[1]}</td><td>${p[2]}</td></tr>`).join(""):`<tr><td colspan="3">Nessuna procedura trovata.</td></tr>`;
+}
+document.getElementById("proc-q").addEventListener("input",renderProcs);
+
+/* ================= CHECKLIST ================= */
+let CHK_STATE={};
+try{CHK_STATE=JSON.parse(localStorage.getItem("pmicd-chk")||"{}");}catch(e){CHK_STATE={};}
+function renderChecks(){
+  document.getElementById("chk-list").innerHTML=CHECKS.map((c,i)=>`<label class="chk"><input type="checkbox" data-i="${i}" ${CHK_STATE[i]?"checked":""}><span>${c[0]}${c[1]?`<span class="d">${c[1]}</span>`:""}</span></label>`).join("");
+  updateBar();
+}
+function updateBar(){
+  const n=Object.values(CHK_STATE).filter(Boolean).length;
+  document.getElementById("chk-bar").style.width=(100*n/CHECKS.length)+"%";
+}
+document.getElementById("chk-list").addEventListener("change",e=>{
+  const i=e.target.dataset.i; if(i===undefined)return;
+  CHK_STATE[i]=e.target.checked;
+  try{localStorage.setItem("pmicd-chk",JSON.stringify(CHK_STATE));}catch(err){}
+  updateBar();
+});
+document.getElementById("chk-reset").addEventListener("click",()=>{CHK_STATE={};try{localStorage.removeItem("pmicd-chk");}catch(e){}renderChecks();});
+document.getElementById("chk-print").addEventListener("click",()=>printView("view-preop"));
+
+/* ================= PIANO ================= */
+const $=id=>document.getElementById(id);
+function block(cls,title,items){
+  if(!items.length)return "";
+  return `<div class="plan-block ${cls}"><h4>${title}</h4><ul>${items.map(i=>`<li>${i}</li>`).join("")}</ul></div>`;
+}
+function buildPlan(){
+  const lab=id=>{const s=$(id);return s.options[s.selectedIndex].text;};
+  const fl=[["p-dev","Device"],["p-mfr","Produttore"],["p-dep","Dipendenza"],["p-emi","Elettrochirurgia"],["p-acc","Magnete applicabile"],["p-ctx","Contesto"],["p-rr","Rate response"],["p-dur","Durata elettrobisturi"]];
+  $("plan-inputs").innerHTML=fl.map(f=>`<strong>${f[1]}:</strong> ${lab(f[0])}`).join(" &middot; ");
+  let dev=$("p-dev").value, mfr=$("p-mfr").value, dep=$("p-dep").value, emi=$("p-emi").value,
+      acc=$("p-acc").value, ctx=$("p-ctx").value, rr=$("p-rr").value, dur=$("p-dur").value;
+  const notes=[];
+  const unkDev = dev==="unk";
+  if(unkDev){ notes.push("Device non identificato: si assume la presenza di un <strong>ICD</strong> in paziente <strong>PM-dipendente</strong> (ipotesi più prudente, NHS Tayside 2023)."); }
+  const depEff = (dep==="yes"||dep==="unk"||unkDev);
+  if(dep==="unk"&&!unkDev&&dev!=="sicd"&&dev!=="ilr") notes.push("Dipendenza non nota: il piano la presume (se all'ECG ci sono spike davanti a P o QRS, presumere la dipendenza).");
+  const isICD = ["icd","crtd","sicd"].includes(dev)||unkDev;
+  const transvICD = ["icd","crtd"].includes(dev)||unkDev;
+  const isPM = ["pm","crtp","micra","aveir"].includes(dev);
+  const hasPacing = isPM||transvICD;
+  const isCRT = ["crtp","crtd"].includes(dev);
+  const emiHigh = (emi==="above"||emi==="near");
+  const emiLow = (emi==="below");
+  const emiNone = (emi==="none"||emi==="bipolar");
+  const em = ctx==="em";
+  const pre=[], room=[], intra=[], ifev=[], post=[];
+  let riskTxt, riskCls;
+
+  if(dev==="ilr"){
+    $("plan-summary").innerHTML=`<span class="risk lo">Nessuna azione specifica</span>`;
+    $("plan-out").innerHTML=block("ok","Loop recorder impiantabile",[
+      "Nessuna riprogrammazione né magnete.",
+      "Può registrare le EMI come aritmie: segnalarlo al centro che segue il paziente (artefatti al controllo).",
+      "Interrogazione pre-operatoria facoltativa se l'intervento è vicino al device.",
+      "Monitoraggio standard ASA."
+    ])+refsLine();
+    return;
+  }
+
+  if(emiNone){riskTxt="Rischio EMI minimo";riskCls="lo";}
+  else if(emiLow){riskTxt="Rischio EMI basso";riskCls="lo";}
+  else if(emi==="above"){riskTxt="Rischio EMI alto";riskCls="hi";}
+  else {riskTxt="Rischio EMI molto alto (entro 15 cm)";riskCls="hi";}
+  let summary=`<span class="risk ${riskCls}">${riskTxt}</span>`;
+  if(hasPacing) summary+=`<span class="risk ${depEff?"hi":"lo"}">${depEff?"PM-dipendente (o presunto)":"Non PM-dipendente"}</span>`;
+  if(isICD) summary+=`<span class="risk mid">Funzione ICD</span>`;
+  if(em) summary+=`<span class="risk mid">Urgenza senza programmatore</span>`;
+
+  /* ---- Pre-operatorio ---- */
+  if(!em){
+    pre.push(isICD||isCRT?"Verificare un controllo del device negli ultimi <strong>6 mesi</strong> (anche remoto); altrimenti richiederlo.":"Verificare un controllo del device negli ultimi <strong>12 mesi</strong>; altrimenti richiederlo.");
+    pre.push("Consulenza cardiologica/elettrofisiologica con sede dell'intervento, posizione, uso di monopolare e possibile necessità di cardioversione.");
+    pre.push("Dal report: modalità e frequenza, dipendenza, rate response, risposta al magnete, batteria &gt;3 mesi, cateteri &lt;3 mesi, allerte o richiami, margine di soglia.");
+  } else {
+    pre.push("Identificare il device: tesserino, documentazione, palpazione (l'ICD è più grande), RX torace (coil radiopaco = ICD).");
+    pre.push("ECG a 12 derivazioni: spike davanti a P o QRS &rarr; presumere la dipendenza; con stimolazione bipolare gli spike possono non vedersi (stimolazione ventricolare = aspetto da BBS).");
+    pre.push("Contattare comunque il cardiologo reperibile o il centro di riferimento; un controllo remoto può sostituire l'interrogazione in sede.");
+  }
+
+  /* ---- Gestione del device ---- */
+  let reprogramPacing=false, magnetPacing=false, suspendTherapy=null; // null | "magnet" | "program"
+  const needAsync = hasPacing && depEff && emiHigh;
+  if(needAsync){
+    const magnetUnreliable = dev==="micra" || (isPM && mfr==="biotronik") || acc==="no" || emi==="near" || transvICD;
+    if(em && dev==="micra") { /* nessuna opzione senza programmatore: vedi avviso dedicato */ }
+    else if(em) {
+      // in urgenza si usa ciò che è disponibile
+      if(transvICD){ reprogramPacing=false; }
+      else magnetPacing=true;
+    } else if(magnetUnreliable){ reprogramPacing=true; }
+    else { magnetPacing=true; }
+  }
+  if(transvICD||dev==="sicd"){
+    if(emiHigh){
+      if(em) suspendTherapy = acc==="no" ? "program" : "magnet";
+      else if(reprogramPacing||acc==="no"||emi==="near"||dur==="long") suspendTherapy="program";
+      else suspendTherapy="magnet";
+    } else if(emiLow){
+      suspendTherapy = (em ? "magnet-opt" : "none-ready");
+    }
+  }
+
+  if(magnetPacing){
+    if(dev==="aveir"){
+      room.push("PM-dipendente con EMI rilevanti: <strong>magnete sopra l'apice cardiaco</strong> durante l'elettrobisturi (AVEIR: VOO 100/min). Verificare la risposta prima dell'incisione; se assente, riprogrammare.");
+    } else {
+      room.push("PM-dipendente con EMI rilevanti: <strong>magnete sul generatore</strong> per la stimolazione asincrona (preferibile se accessibile). Verificare prima dell'incisione la frequenza magnetica"+(mfr!=="unk"&&MAGNET[mfr]?` (${MAGNET[mfr].name}: ${mfr==="medtronic"?"85/min":mfr==="microport"?"96/min":mfr==="biotronik"?"90/min":"100/min"} a batteria normale)`:"")+".");
+      if(mfr==="abbott"||mfr==="boston") room.push("Con questo produttore la risposta al magnete è programmabile: se non compare l'asincrono, la funzione è disattivata &rarr; riprogrammare.");
+      if(mfr==="biotronik") room.push("Biotronik: con la risposta al magnete in modalità AUTO (default) l'asincrono dura solo 10 battiti; tenere pronto il pacing transcutaneo e far riprogrammare appena possibile.");
+      if(mfr==="unk") room.push("Produttore non noto: se applicando il magnete non compare una stimolazione asincrona stabile (es. Biotronik in modalità AUTO: solo 10 battiti), la riprogrammazione è necessaria.");
+    }
+    room.push("In alternativa, se il paziente ha un ritmo proprio competitivo o se si preferisce, magnete solo durante l'elettrobisturi.");
+  }
+  if(reprogramPacing){
+    let why=[];
+    if(dev==="micra") why.push("Micra non risponde al magnete");
+    if(isPM&&mfr==="biotronik") why.push("Biotronik PM in modalità AUTO dà l'asincrono solo per 10 battiti");
+    if(transvICD) why.push("il magnete sull'ICD non rende asincrono il pacing");
+    if(acc==="no") why.push("generatore non accessibile");
+    if(emi==="near") why.push("monopolare entro 15 cm dal generatore");
+    room.push(`<strong>Riprogrammare il pacing in asincrono</strong> (${dev==="micra"?"VOO":"VOO o DOO"}) a una frequenza superiore a quella spontanea, il più vicino possibile all'intervento: ${why.join("; ")}.`+(isCRT?" Nei CRT chiedere di mantenere la stimolazione biventricolare.":""));
+  }
+  if(needAsync && em && transvICD){
+    room.push("<strong>ICD in paziente PM-dipendente senza programmatore</strong>: il magnete sospende solo le terapie e <strong>non protegge dall'inibizione del pacing</strong>. Raffiche di elettrobisturi &lt;5 s con pause, pletismografia/curva arteriosa, pacing transcutaneo pronto (piastre già applicate). Valutare un pacing temporaneo se il rischio di asistolia è alto.");
+  }
+  if(needAsync && em && dev==="micra"){
+    room.push("Micra senza programmatore disponibile: nessuna protezione con il magnete. Raffiche &lt;5 s, curva arteriosa/pletismografia, pacing transcutaneo pronto; valutare pacing temporaneo.");
+  }
+  if(hasPacing && !depEff && emiHigh){
+    room.push("Paziente non dipendente: nessuna riprogrammazione del pacing. Magnete disponibile da applicare se compare bradicardia da inibizione (o tachicardia da trascinamento).");
+  }
+  if(hasPacing && depEff && emiLow){
+    room.push("PM-dipendente con monopolare sotto l'ombelico: nessuna modifica preventiva; placca su coscia/gluteo, magnete disponibile"+(dev==="micra"?" (ma Micra non risponde: programmatore reperibile)":"")+". "+(dur==="long"?"Con applicazioni prolungate valutare il magnete o la riprogrammazione.":""));
+  }
+  if(hasPacing && emiNone){
+    room.push("Nessuna fonte di EMI rilevante: nessuna modifica del pacing. Magnete disponibile.");
+  }
+
+  if(suspendTherapy==="magnet"){
+    if(dev==="sicd") room.push("<strong>Sospendere le terapie dell'S-ICD con il magnete</strong> decentrato (sopra il connettore o il bordo inferiore): il beep sincrono con l'onda R per 60 s conferma la modalità magnete.");
+    else room.push("<strong>Sospendere le terapie antitachicardiche con il magnete</strong> sul generatore (preferibile: si rimuove subito in caso di TV/FV). Verificare il segnale di conferma dove previsto."+(mfr==="biotronik"?" Biotronik: riattivazione automatica dopo 8 ore, riapplicare prima.":"")+(mfr==="boston"?" Boston Scientific: senza beep il magnete non è efficace.":"")+(mfr==="medtronic"?" Medtronic: tono continuo per circa 30 s.":""));
+  }
+  if(suspendTherapy==="program"){
+    room.push("<strong>Disattivare le terapie antitachicardiche con il programmatore</strong>"+(acc==="no"?" (magnete non sorvegliabile)":emi==="near"?" (monopolare entro 15 cm)":dur==="long"?" (elettrobisturi prolungato)":"")+", solo dopo aver collegato monitor e piastre. Tenere comunque il magnete in sala.");
+    if(em) room.push("In urgenza senza programmatore e con generatore non accessibile: raffiche &lt;5 s, monitoraggio stretto, piastre applicate; accettare il rischio di terapie inappropriate e preparare la defibrillazione esterna.");
+  }
+  if(suspendTherapy==="none-ready"){
+    room.push("ICD con monopolare sotto l'ombelico: disattivazione preventiva non necessaria (linee guida BHRS/NHS). Magnete pronto; alcuni centri lo applicano comunque, specie con elettrobisturi prolungato.");
+  }
+  if(suspendTherapy==="magnet-opt"){
+    room.push("ICD con monopolare sotto l'ombelico in urgenza: il documento di sintesi suggerisce il magnete sull'ICD salvo interventi agli arti inferiori; magnete almeno pronto.");
+  }
+  if(isICD && emiNone){
+    room.push("Funzione ICD: nessuna sospensione necessaria senza EMI rilevanti. Magnete disponibile.");
+  }
+  if(dev==="sicd"){
+    room.push("S-ICD: nessuna stimolazione antibradicardica (solo post-shock per 30 s). Se coesiste un PM, gestirlo con le regole del PM.");
+  }
+  if(rr==="mv"||rr==="act"||(rr==="unk"&&hasPacing&&emiHigh)){
+    if(rr==="mv") room.push("Sensore di ventilazione-minuto attivo: chiedere di <strong>disattivare il rate response</strong> (tachicardia da ventilazione meccanica, monitoraggio, elettrobisturi).");
+    else if(rr==="act") room.push("Rate response da attività: può accelerare con movimenti e preparazione cutanea; valutarne la disattivazione.");
+    else room.push("Verificare se il rate response è attivo: con EMI rilevanti va disattivato.");
+  }
+
+  /* ---- Allestimento ---- */
+  const setup=[];
+  setup.push("Defibrillatore esterno con <strong>pacing transcutaneo</strong> in sala; magnete immediatamente disponibile"+(dev==="micra"?" (inefficace su Micra)":"")+".");
+  const padsNeeded = (isICD && (suspendTherapy==="magnet"||suspendTherapy==="program"||em)) || (hasPacing&&depEff&&(emiHigh||em));
+  setup.push(padsNeeded?"<strong>Piastre adesive applicate prima dell'inizio</strong>, antero-posteriori, la anteriore il più lontano possibile dal generatore (Heart Rhythm NZ: almeno 15 cm).":"Piastre adesive da applicare prima dell'inizio se la sede chirurgica renderebbe difficile posizionarle dopo.");
+  setup.push("ECG con modalità pacing + <strong>pletismografia</strong>"+(hasPacing&&depEff&&emiHigh?" e valutare <strong>linea arteriosa</strong>":"")+" (l'ECG può essere illeggibile durante l'elettrobisturi).");
+  if(!emiNone){
+    setup.push("Placca di ritorno lontana dal device (&ge;15 cm) e posizionata in modo che il circuito non attraversi torace, generatore e cateteri"+(emiLow?": coscia o gluteo":"")+".");
+  }
+
+  /* ---- Intraoperatorio ---- */
+  if(!emiNone){
+    intra.push("Preferire bipolare o bisturi a ultrasuoni. Se monopolare: raffiche <strong>&lt;5 s</strong> con pause, energia minima, modalità taglio; non passare sopra il generatore.");
+  } else {
+    intra.push("Monitoraggio standard; nessuna precauzione specifica per l'elettrochirurgia.");
+  }
+  if(magnetPacing||suspendTherapy==="magnet") intra.push("Sorvegliare il magnete (si sposta con i movimenti del campo); controllare frequenza magnetica o segnali di conferma.");
+  if(reprogramPacing) intra.push("Con pacing asincrono fisso: il cuore non aumenta la frequenza in caso di ipovolemia; attenzione a competizione con un eventuale ritmo spontaneo.");
+  if(hasPacing && depEff) intra.push("Evitare la succinilcolina se possibile (fascicolazioni &rarr; oversensing) e mantenere normali potassio ed equilibrio acido-base (soglia di cattura).");
+  intra.push("CVC dall'alto: non avanzare la guida nel cuore"+(isICD?" (false detezioni con ICD attivo)":"")+"; attenzione ai cateteri impiantati da meno di 3 mesi.");
+
+  /* ---- Se succede ---- */
+  if(hasPacing) ifev.push("<strong>Bradicardia/asistolia</strong>: fermare l'elettrobisturi; "+(isPM&&dev!=="micra"?"magnete sul generatore; ":"")+"pacing transcutaneo se persiste.");
+  if(isICD) ifev.push("<strong>TV/FV</strong>: fermare le EMI; "+(suspendTherapy==="magnet"?"<strong>togliere il magnete</strong> (l'ICD tratta l'aritmia); ":"")+"se le terapie sono disattivate da programmatore o non riprendono, <strong>defibrillazione esterna</strong> ad energia standard.");
+  if(isICD) ifev.push("<strong>Shock inappropriato</strong>: fermare l'elettrobisturi, verificare il ritmo reale, magnete se non già applicato.");
+  if(magnetPacing) ifev.push("<strong>Competizione/tachicardia</strong> con magnete: rimuovere il magnete.");
+  ifev.push("Dettagli nella sezione <em>Eventi intraop</em>.");
+
+  /* ---- Post ---- */
+  if(suspendTherapy==="program"||reprogramPacing){
+    post.push("<strong>Ripristinare la programmazione</strong> e riattivare le terapie prima di lasciare l'area monitorata; fino ad allora monitoraggio continuo e piastre applicate. Annotare in cartella chi riattiva e quando.");
+  }
+  if(magnetPacing||suspendTherapy==="magnet"||suspendTherapy==="magnet-opt") post.push("Rimuovere il magnete a fine intervento e verificare il ritorno alla funzione normale.");
+  const earlyCheck = em || emi==="near" || suspendTherapy==="program" || reprogramPacing;
+  if(earlyCheck) post.push("<strong>Controllo del device prima della dimissione</strong> o del trasferimento in area non monitorata"+(em?" (chirurgia d'urgenza senza valutazione adeguata)":"")+".");
+  else if(emiHigh||emiLow) post.push("Controllo del device <strong>entro un mese</strong> (anche remoto) dopo uso di monopolare; prima della dimissione se si sono verificati eventi (shock, cardioversione, RCP, pacing temporaneo) o sospetto malfunzionamento.");
+  else post.push("Nessun controllo aggiuntivo oltre ai routinari, salvo eventi intraoperatori.");
+
+  if(notes.length) $("plan-summary").innerHTML=summary+`<div class="callout warn" style="margin-top:10px"><span class="lbl">Ipotesi adottate</span>${notes.join("<br>")}</div>`;
+  else $("plan-summary").innerHTML=summary;
+  $("plan-out").innerHTML =
+    block("pm","Prima dell'intervento",pre)+
+    block(isICD?"icd":"pm","Gestione del device",room)+
+    block("emi","Allestimento della sala",setup)+
+    block("emi","Durante l'intervento",intra)+
+    block("icd","Se succede",ifev)+
+    block("ok","Dopo l'intervento",post)+refsLine();
+}
+function refsLine(){return `<p class="src" style="margin-top:4px">Fonti: documento di sintesi (HRS/ASA 2011); ASA 2020; BHRS 2022 / NHS; Heart Rhythm NZ 2024; APSF 2024.</p>`;}
+["p-dev","p-mfr","p-dep","p-emi","p-acc","p-ctx","p-rr","p-dur"].forEach(id=>$(id).addEventListener("change",buildPlan));
+$("p-print").addEventListener("click",()=>printView("view-plan"));
+$("p-reset").addEventListener("click",()=>{
+  $("p-dev").value="pm";$("p-mfr").value="unk";$("p-dep").value="unk";$("p-emi").value="above";
+  $("p-acc").value="yes";$("p-ctx").value="el";$("p-rr").value="unk";$("p-dur").value="short";buildPlan();
+});
+
+renderMagnet(); renderProcs(); renderChecks(); buildPlan();
+</script>
+</body>
+</html>
